@@ -3,61 +3,73 @@
 Captures stay out of git (they contain device-identifying network info).
 Commit only the quarantine file and this note.
 
-## ios-16.7.16 — iPhone10,3 (iPhone X), build 20H392 — 2026-12-17 (CLEAN, after erase)
+## ios-16.7.16 — iPhone10,3 (iPhone X), build 20H392 — probe v2.1 — CLEAN
 
-File (local only): `captures/stock_ios16.7.16.jsonl` — 4,380 records
-(p0 = 4,008; p5/p30/bg/fg subsets = 93 each).
+File (local only): `captures/stock_ios16.7.16.jsonl` — 4,529 records
+(p0 = 4,343; p5/p30 subsets = 93 each; bg/fg subsets optional, fire when the app
+is backgrounded/foregrounded after p0).
 
 Device: freshly erased, zero user apps, stock-booted. Probe
 (`com.oracle.stockprobe.46RMJ35NS9`) installed via Sideloadly (free developer
-certificate), launched **by tapping the home-screen icon** (not DVT).
+certificate), launched by **tapping the home-screen icon** (not DVT), phone not
+attached to DVT/mounter.
 
-Sanity results:
-- `FS|lstat|/var/jb` -> ENOENT, no `/var/jb/*` path exists; only 17 control
-  paths exist via lstat (`/`, `/Applications`, `/Developer`, `/Library`,
-  `/System/Library/...`, `/etc/hosts`, `/private/etc/hosts`, `/private/preboot`,
-  `/private/var`, `/sbin`, `/tmp`, `/usr`, `/usr/lib`, `/usr/lib/dyld`, `/var`,
-  `/var/containers/Bundle/Application`).
-- `/` listing: `.ba .file .mb Applications Developer Library System bin cores dev
-  etc private sbin tmp usr var`.
-- 471 loaded images at capture time, 0 duplicates, `apiMatch=1`.
-- `fork()` -> EPERM(1); `posix_spawn` -> EPERM; `popen` -> ok; `system` -> 127;
-  `sandbox_check("syscall-unix",510)` -> -1/EFAULT(14); `proc_pidinfo(1)` -> EPERM.
-- `kern.bootargs` -> EPERM(1); `kern.secure_kernel` -> 1; `kern.osversion` 20H392.
-- `MEMSTR` baseline: 124 hits / 27 tokens (probe's own literals only).
+### v2.1 baseline facts (new suites)
 
-### Quarantined (see quarantine_ios16.7.16.txt, 56 ids)
+- TRAP: 19 decoy files visible (lstat/access/fopen/NSFM), list n=19; symlink
+  honeypot visible; self-set DYLD_/JB_/PHANTOM_ env vars read back ok.
+- JBSYM: MS* + libSandy_applyProfile* absent; controls (system, posix_spawn,
+  dlopen, dlsym, fork, getenv, syscall, ptrace, _dyld_get_image_name) found.
+- HOOK|dlopen: 15/15 fail (ENOENT).
+- RAWSVC (`svc #0x80`): getpid ok; `/etc/hosts` ok; `/var/jb` -> ENOENT(2)
+  (access/open/lstat/statfs); raw sysctlbyname `kern.bootargs` -> EPERM(1);
+  `kern.secure_kernel` -> 1; raw sysctl KERN_PROC_PID -> flag=4004004.
+- SEC2: csops CDHASH(20) ok; SecCodeCopySelf -67065 / static checkValidity -66996
+  (sideload signing baseline, quarantined); extra entitlement keys nil; receipt none.
+- MG: ProductType iPhone10,3, HWModelStr D22AP, BoardId 6, ModelNumber MQA62,
+  RegulatoryModelNumber A1865, ChipID 32789, ProductVersion 16.7.16, BuildVersion
+  20H392, DeviceClass iPhone, ProductName "iPhone OS", DeviceColor "1",
+  PasswordProtected 0; SerialNumber/UDID/IMEI nil (sandbox-denied).
+- SEC|sbx2: exist:/var/jb denied, exist:/etc/hosts allowed, meta:/var/jb denied,
+  fork denied, exec:/bin/sh denied, read:/Applications denied.
+- PREBOOT: `n=2` = Cryptexes/App, Cryptexes/OS; jbNames none.
+- OBJC2: objc_copyClassNamesForImage(0) n=4; _dyld_for_each_objc_class
+  NSString->1, ShadowRuleset/CraneManager/Substitute/Frida/Choicy->0.
+- INFO: gethostname "iPhone"; isatty 0/0; os_proc_available_memory ~1.9GB (s=0).
+- SYS: kern.osvariant_status = 0xFB1F14E8 (both wrappers agree).
 
-- free-cert signing baseline (`get-task-allow=1`, csops status/blob, team id...)
-- Developer Mode is ON on this phone (required to launch a dev-signed probe), so
+### Quarantined (56 -> 108 ids, see quarantine_ios16.7.16.txt)
+
+- free-cert signing baseline (get-task-allow=1, csops status/blob/cdhash20,
+  SecCode/SecStaticCode results, teamid, signingID, receipt)
+- Developer Mode is ON on this phone (needed to launch a dev-signed probe), so
   `security.mac.amfi.developer_mode_status` = 1. A pristine consumer stock
   iPhone reads 0; Phantom's forced 0 matches pristine stock, not this capture.
 - environment-dependent lists (installed apps, process list, class list,
-  loopback ports, probe bundle id)
+  loopback ports, probe bundle id, PasswordProtected, SCDynamicStore proxies)
 - probe's own container listings (WKWebView caches, oracle_*.jsonl, dyld closure)
 - `INFO|proc.globallyUniqueString.len` (varies run to run)
 
-### Cross-device notes learned from the clean-vs-old diff
+### Cross-device notes for the diff
 
-- `DYLD|api.list` / `DYLD|taskinfo`: whole-list digest is NOT invariant even
-  stock-vs-stock (different device state loads different system frameworks).
-  `oracle_diff.py` special-cases `DYLD|*`: only `apiMatch=0`, duplicate
-  names/headers, or added names outside Apple system prefixes count as leaks.
-- Launch method changes the environment: DVT `launch` adds `CLASSIC_OVERRIDE` (and
-  extra fds); home-screen icon launch does not. Capture the test device the same
-  way (tap the icon) and keep the phone disconnected from DVT/mounter while
-  measuring (mounting the developer disk image adds a `/Developer` hfs mount).
+- `DYLD|*` and `PROC|regionPaths` are special-cased in `oracle_diff.py`:
+  whole-list digests are not invariant even stock-vs-stock (different device
+  state loads different system frameworks / transient mappings). Only
+  apiMatch=0, duplicate image names/headers, or added non-Apple paths count.
+- Launch both captures the same way (tap the icon). DVT `launch` adds
+  CLASSIC_OVERRIDE (+extra fds); mounting the developer disk image adds a
+  `/Developer` hfs mount.
 - Timezone string can differ by install (`America/Los_Angeles` vs `US/Pacific`).
-- `PROC|regionPaths` has small run-to-run noise (own dyld4 closure cache,
-  transient analyticsd/preferences mmaps) — read its list diff, not just the digest.
+- `orphan` phases: if one capture has bg/fg records and the other doesn't,
+  those show as STOCK-ONLY/TEST-ONLY for that phase only (not a leak).
 
 ### Re-capture procedure
 
 1. Tap StockOracle, keep foreground until `ALL DONE`, background/foreground once.
-2. `pymobiledevice3 apps pull com.oracle.stockprobe.46RMJ35NS9 . captures\container_new`
-3. copy `container_new\Documents\oracle_latest.jsonl` to `captures\stock_ios16.7.16.jsonl`
+2. `pymobiledevice3 apps pull com.oracle.stockprobe.46RMJ35NS9 . captures/container_new`
+3. copy `container_new/Documents/oracle_latest.jsonl` to `captures/stock_ios16.7.16.jsonl`
 4. `python tools/oracle_diff.py captures/stock_ios16.7.16.jsonl captures/<test>.jsonl --quarantine golden/quarantine_ios16.7.16.txt`
 
-Archived locally (not a valid golden): `captures/stock_ios16.7.16_CONTAMINATED_20261217.jsonl`
-(first capture, before the erase: data partition still had `/var/jb` symlink,
-`/private/preboot/.../jb-r2VYqenM/procursus` tree and the `.com.apple.cm` prefs dir).
+Archived locally (not valid goldens): `captures/stock_ios16.7.16_CONTAMINATED_20261217.jsonl`
+(pre-erase, `/var/jb` residue), `captures/stock_ios16.7.16_v1.jsonl` (probe v1),
+`captures/stock_ios16.7.16_v2pre.jsonl` (v2 before the raw-syscall/ObjC2 fixes).

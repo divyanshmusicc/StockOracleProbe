@@ -71,6 +71,35 @@ def fmt_vals(v, limit=4):
     return ", ".join(map(str, v[:limit])) + " ... (+%d)" % (len(v) - limit)
 
 
+REGION_NOISE = (
+    r"^/(private/)?var/mobile/Containers/Data/Application/<UUID>/",
+    r"^/private/var/db/analyticsd/",
+    r"^/private/var/preferences/Logging/\.plist-cache\.",
+    r"^/private/var/db/timezone/",
+)
+
+
+def _region_paths(rec):
+    out = set()
+    for s in ((rec.get("x") or {}).get("paths") or []):
+        s = str(s)
+        idx = s.rfind(" (x")
+        out.add(s[:idx] if idx > 0 else s)
+    return out
+
+
+def region_check(rs, rt):
+    """PROC|regionPaths: the region *count* and a few transient mappings (own
+    dyld closure cache, analyticsd allowlist, plist-cache) vary between runs.
+    A leak is a path present in test but not stock that is neither transient
+    noise nor under an Apple system prefix."""
+    la, lb = _region_paths(rs), _region_paths(rt)
+    added = sorted(lb - la)
+    susp = [p for p in added
+            if not any(re.search(n, p) for n in REGION_NOISE) and not p.startswith(DYLD_BENIGN)]
+    return (len(susp) > 0), susp
+
+
 DYLD_BENIGN = ("/System/", "/usr/lib/", "/usr/share/", "/usr/libexec/",
                "/private/preboot/Cryptexes/", "/usr/standalone/")
 
@@ -143,6 +172,18 @@ def diff(stock, test, show_all=False, out=sys.stdout, quarantine=None):
                 leak += 1
                 by_class[cls]["leak"] += 1
                 leaks.append((cid, "LEAK", fmt_vals(sig(rs)), fmt_vals(sig(rt)), [("names", susp, [])] if susp else []))
+                continue
+            if cid == "PROC|regionPaths" and rs.get("s", 1) and rt.get("s", 1):
+                is_leak, susp = region_check(rs, rt)
+                if not is_leak:
+                    ok += 1
+                    by_class[cls]["ok"] += 1
+                    if sig(rs) != sig(rt):
+                        advs.append((cid, "proc", fmt_vals(sig(rs)), fmt_vals(sig(rt)) + "  [ok: transient region noise]"))
+                    continue
+                leak += 1
+                by_class[cls]["leak"] += 1
+                leaks.append((cid, "LEAK", fmt_vals(sig(rs)), fmt_vals(sig(rt)), [("paths", susp, [])]))
                 continue
             if same:
                 ok += 1
