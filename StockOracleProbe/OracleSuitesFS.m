@@ -134,6 +134,9 @@ static const char *kProbePaths[] = {
     "/private/var/mobile/Library/Preferences/com.opa334.craneprefs.plist",
     "/private/var/stash", "/private/var/lib/cydia", "/private/var/lib/apt",
     "/private/var/cache/apt", "/private/var/log/syslog", "/private/var/tmp/cydia.log",
+    // extra stock / sandbox-probe paths
+    "/Library/Ringtones", "/Library/Wallpaper", "/usr/share", "/private/var/mobile/Library/SMS",
+    "/var/mobile/Library/SMS",
     // stock control paths (expected to exist on every device; must never be hidden)
     "/", "/var", "/private/var", "/Applications", "/Library", "/usr", "/usr/lib",
     "/usr/lib/libSystem.B.dylib", "/usr/lib/dyld",
@@ -429,6 +432,9 @@ static void ORSuiteDIR(void) {
     };
     for (int i = 0; fixed[i]; i++) [dirs addObject:[NSString stringWithUTF8String:fixed[i]]];
     [dirs addObject:NSHomeDirectory()];
+    for (NSString *sub in @[@"Library", @"Library/Caches", @"Library/Preferences", @"Library/Application Support", @"Library/Logs"]) {
+        [dirs addObject:[NSHomeDirectory() stringByAppendingPathComponent:sub]];
+    }
     [dirs addObject:NSBundle.mainBundle.bundlePath];
     [dirs addObject:NSTemporaryDirectory()];
     [dirs addObject:[[NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES) firstObject] copy]];

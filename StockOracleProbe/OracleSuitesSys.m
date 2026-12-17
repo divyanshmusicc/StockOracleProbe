@@ -133,7 +133,7 @@ static const ORSysctlItem kSysItems[] = {
     {"hw.model", 0, 1}, {"hw.machine", 0, 1}, {"hw.target", 0, 1}, {"hw.product", 0, 1}, {"hw.platform", 0, 1},
     {"kern.osversion", 0, 1}, {"kern.osproductversion", 0, 1}, {"kern.ostype", 0, 1}, {"kern.osrelease", 0, 1},
     {"kern.version", 0, 1}, {"kern.bootargs", 0, 1}, {"kern.secure_kernel", 1, 1},
-    {"security.mac.amfi.developer_mode_status", 1, 1},
+    {"security.mac.amfi.developer_mode_status", 1, 1}, {"kern.osvariant_status", 1, 1},
     {"kern.hostname", 0, 0}, {"kern.bootsessionuuid", 0, 0}, {"kern.boottime", 3, 0},
     {"hw.ncpu", 1, 1}, {"hw.physicalcpu", 1, 1}, {"hw.logicalcpu", 1, 1}, {"hw.cputype", 1, 1},
     {"hw.cpusubtype", 1, 1}, {"hw.cpufamily", 1, 1}, {"hw.pagesize", 1, 1}, {"hw.l1icachesize", 1, 1},

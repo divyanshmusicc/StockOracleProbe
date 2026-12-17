@@ -32,6 +32,8 @@ extern int ptrace(int _request, pid_t _pid, caddr_t _addr, int _data);
 extern void ORRunFSSuites(void);
 extern void ORRunSysSuites(void);
 extern void ORRunRuntimeSuites(void);
+extern void ORRunV2Suites(void);
+extern void ORSuiteOBJC2(void);
 extern void ORSuiteMEMSTR(void);
 extern void ORSuiteDYLD(void);
 extern void ORSuitePROC(void);
@@ -512,6 +514,8 @@ void ORRunMainPhase(void) {
     ORRunFSSuites();
     ORProgress(@"p0: dyld + vm + sec + proc + objc + hook");
     ORRunRuntimeSuites();
+    ORProgress(@"p0: v2 suites (trap/jbsym/dlopen/rawsvc/sec2/mixed)");
+    ORRunV2Suites();
     ORProgress(@"p0: env");
     @try { ORSuiteENV(); } @catch (NSException *ex) { ENEmit(@"ERR|env", @"err", @"exception", @"", -1, 0, ex.reason ?: @"?", nil, NO); }
     ORProgress(@"p0: fork/exec");
@@ -522,6 +526,9 @@ void ORRunMainPhase(void) {
     @try { ORSuiteNET(); } @catch (NSException *ex) { ENEmit(@"ERR|net", @"err", @"exception", @"", -1, 0, ex.reason ?: @"?", nil, NO); }
     ORProgress(@"p0: webview timing");
     @try { ORSuiteWEB(); } @catch (NSException *ex) { ENEmit(@"ERR|web", @"err", @"exception", @"", -1, 0, ex.reason ?: @"?", nil, NO); }
+    [o flush];
+    ORProgress(@"p0: objc2 (dyld private)");
+    @try { ORSuiteOBJC2(); } @catch (NSException *ex) { ENEmit(@"ERR|objc2", @"err", @"exception", @"", -1, 0, ex.reason ?: @"?", nil, NO); }
     [o flush];
     ORProgress(@"p0: done, %ld records", (long)o.count);
 }
