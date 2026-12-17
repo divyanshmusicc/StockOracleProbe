@@ -15,6 +15,14 @@
 ^SEC\|task\.ent\|keychain-access-groups$
 ^SEC\|task\.ents\.plural$
 ^SEC\|task\.signingID$
+# SecCode / SecStaticCode / cdhash / receipt reflect the (re-)signing, not the OS
+^SEC2\|seccode
+^SEC2\|staticcode
+^SEC2\|csops\.cdhash20$
+^SEC2\|receipt$
+# device-state dependent, not jailbreak related
+^MG\|copy\|PasswordProtected$
+^NET\|scproxies$
 
 # --- Developer Mode is ON on this phone (needed to launch a dev-signed probe).
 #     A pristine consumer stock iPhone (no dev-signed app) reads 0 here.

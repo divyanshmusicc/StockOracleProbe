@@ -255,14 +255,17 @@ void ORSuiteRAWSVC(void) {
         long r = V2Svc3(157, (long)(uintptr_t)"/var/jb", (long)(uintptr_t)&sfs, 0);
         V2RawEmit(@"statfs|/var/jb", r);
     }
-    // sysctlbyname (274): name, oldp, oldlenp, newp, newlen
+    // sysctlbyname (274) takes user_str_const_t {ptr,len} in (x0,x1):
+    //   raw args = (name, namelen, oldp, oldlenp, newp, newlen)
     {
+        const char *nm1 = "kern.bootargs";
         char buf[256]; size_t len = sizeof buf; memset(buf, 0, sizeof buf);
-        long r = V2Svc6(274, (long)(uintptr_t)"kern.bootargs", (long)(uintptr_t)buf, (long)(uintptr_t)&len, 0, 0, 0);
+        long r = V2Svc6(274, (long)(uintptr_t)nm1, (long)strlen(nm1), (long)(uintptr_t)buf, (long)(uintptr_t)&len, 0, 0);
         V2E(@"RAWSVC|sysctlbyname|kern.bootargs", @"rawsvc", @"svc #0x80 sysctlbyname", @"kern.bootargs",
             r >= 0 ? 0 : -1, r < 0 ? (int)(-r) : 0, r >= 0 ? [NSString stringWithFormat:@"s:%s", buf] : @"fail", nil, YES);
+        const char *nm2 = "kern.secure_kernel";
         len = sizeof buf; memset(buf, 0, sizeof buf);
-        r = V2Svc6(274, (long)(uintptr_t)"kern.secure_kernel", (long)(uintptr_t)buf, (long)(uintptr_t)&len, 0, 0, 0);
+        r = V2Svc6(274, (long)(uintptr_t)nm2, (long)strlen(nm2), (long)(uintptr_t)buf, (long)(uintptr_t)&len, 0, 0);
         NSString *sv = @"fail";
         if (r >= 0 && len >= 4) { uint32_t v; memcpy(&v, buf, 4); sv = [NSString stringWithFormat:@"u32:%u", v]; }
         V2E(@"RAWSVC|sysctlbyname|kern.secure_kernel", @"rawsvc", @"svc #0x80 sysctlbyname", @"kern.secure_kernel",
@@ -467,13 +470,15 @@ void ORSuiteMIXED(void) {
 // ===========================================================================
 void ORSuiteOBJC2(void) {
     {
-        const struct mach_header *h0 = _dyld_get_image_header(0);
+        const char *p0 = _dyld_get_image_name(0);
         unsigned int cnt = 0;
-        if (h0) {
-            const char **names = objc_copyClassNamesForImage((const char *)h0, &cnt);
+        if (p0) {
+            const char **names = objc_copyClassNamesForImage(p0, &cnt);
             V2E(@"OBJC2|copyClassNamesForImage(0)", @"objc", @"objc_copyClassNamesForImage", @"image0",
                 (long long)cnt, 0, [NSString stringWithFormat:@"n=%u", cnt], nil, YES);
             if (names) free(names);
+        } else {
+            V2E(@"OBJC2|copyClassNamesForImage(0)", @"objc", @"objc_copyClassNamesForImage", @"image0", -1, 0, @"nopath", nil, YES);
         }
     }
     void (*fe)(const char *, void (^)(void *, bool)) = (void (*)(const char *, void (^)(void *, bool)))dlsym(RTLD_DEFAULT, "_dyld_for_each_objc_class");
