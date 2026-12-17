@@ -5,6 +5,7 @@ usage: python oracle_diff.py STOCK.jsonl TEST.jsonl [--all] [--out report.txt]
 """
 import argparse
 import json
+import re
 import sys
 from collections import defaultdict
 
@@ -70,20 +71,24 @@ def fmt_vals(v, limit=4):
     return ", ".join(map(str, v[:limit])) + " ... (+%d)" % (len(v) - limit)
 
 
-def diff(stock, test, show_all=False, out=sys.stdout):
+def diff(stock, test, show_all=False, out=sys.stdout, quarantine=None):
     phases = sorted({k[0] for k in stock} | {k[0] for k in test},
                     key=lambda p: {"p0": 0, "p5": 1, "p30": 2, "fg": 3, "bg": 4}.get(p, 9))
-    grand = {"ok": 0, "leak": 0, "stock_only": 0, "test_only": 0, "adv": 0}
+    grand = {"ok": 0, "leak": 0, "stock_only": 0, "test_only": 0, "adv": 0, "quarantined": 0}
+    qres = [re.compile(p) for p in (quarantine or [])]
 
     for ph in phases:
         keys = {k for k in stock if k[0] == ph} | {k for k in test if k[0] == ph}
-        ok = leak = stock_only = test_only = adv = 0
+        ok = leak = stock_only = test_only = adv = quarantined = 0
         by_class = defaultdict(lambda: {"ok": 0, "leak": 0})
         leaks = []
         advs = []
         for k in sorted(keys, key=lambda x: x[1]):
             rs, rt = stock.get(k), test.get(k)
             cid = k[1]
+            if qres and any(q.search(cid) for q in qres):
+                quarantined += 1
+                continue
             if rs is None:
                 test_only += 1
                 leaks.append((cid, "TEST-ONLY", "-", sig(rt), []))
@@ -109,8 +114,8 @@ def diff(stock, test, show_all=False, out=sys.stdout):
                 advs.append((cid, cls, fmt_vals(sig(rs)), fmt_vals(sig(rt))))
 
         print("=" * 78, file=out)
-        print("PHASE %s: common=%d  ok=%d  LEAK=%d  stock_only=%d  test_only=%d  advisory_diff=%d"
-              % (ph, len(keys), ok, leak, stock_only, test_only, adv), file=out)
+        print("PHASE %s: common=%d  ok=%d  LEAK=%d  stock_only=%d  test_only=%d  advisory_diff=%d  quarantined=%d"
+              % (ph, len(keys), ok, leak, stock_only, test_only, adv, quarantined), file=out)
         print("-" * 78, file=out)
         for cls in sorted(by_class):
             c = by_class[cls]
@@ -137,6 +142,7 @@ def diff(stock, test, show_all=False, out=sys.stdout):
         grand["stock_only"] += stock_only
         grand["test_only"] += test_only
         grand["adv"] += adv
+        grand["quarantined"] += quarantined
         print("", file=out)
 
     # MEMSTR token delta table (informational)
@@ -158,8 +164,8 @@ def diff(stock, test, show_all=False, out=sys.stdout):
             print("  %s %-24s stock=%-4d test=%-4d delta=%+d" % (t, name, a, b, b - a), file=out)
         print("", file=out)
 
-    print("TOTAL: ok=%d LEAK=%d stock_only=%d test_only=%d advisory=%d"
-          % (grand["ok"], grand["leak"], grand["stock_only"], grand["test_only"], grand["adv"]), file=out)
+    print("TOTAL: ok=%d LEAK=%d stock_only=%d test_only=%d advisory=%d quarantined=%d"
+          % (grand["ok"], grand["leak"], grand["stock_only"], grand["test_only"], grand["adv"], grand["quarantined"]), file=out)
     return grand
 
 
@@ -169,13 +175,20 @@ def main():
     ap.add_argument("test")
     ap.add_argument("--all", action="store_true", help="also list advisory (s=0) diffs")
     ap.add_argument("--out", help="write report to file")
+    ap.add_argument("--quarantine", help="file of regexes (one per line) for ids to exclude from scoring")
     a = ap.parse_args()
+    quarantine = []
+    if a.quarantine:
+        for ln in open(a.quarantine, encoding="utf-8"):
+            ln = ln.strip()
+            if ln and not ln.startswith("#"):
+                quarantine.append(ln)
     stock, test = load(a.stock), load(a.test)
     if not stock or not test:
         print("empty capture: stock=%d test=%d" % (len(stock), len(test)), file=sys.stderr)
     fh = open(a.out, "w", encoding="utf-8") if a.out else sys.stdout
     try:
-        g = diff(stock, test, show_all=a.all, out=fh)
+        g = diff(stock, test, show_all=a.all, out=fh, quarantine=quarantine)
     finally:
         if a.out:
             fh.close()

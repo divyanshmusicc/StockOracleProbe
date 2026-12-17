@@ -1,0 +1,43 @@
+# Quarantine list for the 2026-12-17 iPhone X (iPhone10,3, iOS 16.7.16) capture.
+#
+# Why: this device is stock-BOOTED (no jailbreak processes) but its data
+# partition still carries a leftover rootless-layout jailbreak tree:
+#   /var/jb -> /private/preboot/<hash>/jb-r2VYqenM/procursus   (residue)
+#   /private/var/mobile/Library/Preferences/.com.apple.cm      (old tweak state)
+# and the probe itself was installed with a free developer certificate
+# (get-task-allow=1, team-suffixed bundle id, no App Store receipt).
+#
+# Everything below is therefore NOT a valid "clean stock" expectation.
+# Regexes are matched against the record id (python re.search).
+
+# --- leftover jailbreak residue -------------------------------------------
+\|/var/jb(/|$)
+\.com\.apple\.cm
+
+# --- free-developer-certificate signing baseline (differs from App Store) --
+^SEC\|csops\.status$
+^SEC\|csops\.entitlements_blob$
+^SEC\|csops\.der_entitlements$
+^SEC\|csops\.teamid$
+^SEC\|csops\.identity$
+^SEC\|task\.ent\|get-task-allow$
+^SEC\|task\.ent\|application-identifier$
+^SEC\|task\.ent\|com\.apple\.developer\.team-identifier$
+^SEC\|task\.ent\|keychain-access-groups$
+^SEC\|task\.ents\.plural$
+^SEC\|task\.signingID$
+
+# --- environment-dependent lists (differ per device by installed apps / OS state)
+^LS\|allInstalled$
+^LS\|installed$
+^LS\|installedPlugins$
+^SYS\|kern\.proc\.all\|list$
+^SYS\|kern\.proc\.all\|suspicious$
+^PROC\|listpids$
+^OBJC\|classList$
+^NET\|loScan$
+
+# --- probe's own container listings (WKWebView caches, oracle_*.jsonl, dyld closure)
+^DIR\|.*\|/var/mobile/Containers/Data/Application/<UUID>
+^DIR\|.*\|/private/var/mobile/Containers/Data/Application/<UUID>
+^DIR\|.*\|/private/var/containers/Bundle/Application/<UUID>

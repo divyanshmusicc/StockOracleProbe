@@ -207,7 +207,7 @@ void ORSuiteSYSCTL(void) {
                 NSArray<NSString *> *sorted = [names sortedArrayUsingSelector:@selector(compare:)];
                 NSMutableArray<NSString *> *susp = [NSMutableArray array];
                 NSArray<NSString *> *marks = @[@"sshd", @"dropbear", @"frida", @"sileo", @"cydia", @"filza", @"newterm",
-                                               @"sandy", @"jailbreak", @"unc0ver", @"dopamine", @"palera1n", @"troll",
+                                               @"sandy", @"jailbreak", @"unc0ver", @"dopamine", @"palera1n", @"trollstore",
                                                @"opainject", @"crane", @"xxtouch", @"ngserviced", @"shadow"];
                 for (NSString *nm in sorted) {
                     NSString *lo = nm.lowercaseString;

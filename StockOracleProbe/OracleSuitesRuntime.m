@@ -88,7 +88,7 @@ typedef struct {
 static const char *kSuspiciousImageTokens[] = {
     "substrate", "ellekit", "libhooker", "tweakinject", "frida", "phantom", "ghost", "crane",
     "libsandy", "cycript", "substitute", "cydia", "sileo", "shadow", "choicy", "liberty",
-    "unsub", "abypass", "jbroot", "/var/jb", "/jb/", "troll", "dopamine", "palera1n",
+    "unsub", "abypass", "jbroot", "/var/jb", "/jb/", "trollstore", "dopamine", "palera1n",
     "rocketbootstrap", "preferenceloader", "sslkillswitch", "vnodebypass", "hidejb", "libblackjack",
     NULL
 };
@@ -374,8 +374,10 @@ void ORSuiteMEMSTR(void) {
                    [NSString stringWithFormat:@"n=%ld", counts[t]], nil, YES);
         }
     }
+    ext[@"mb"] = @(scanned >> 20);
+    ext[@"regions"] = @(regions);
     RTEmit(@"MEMSTR|scan", @"memstr", @"memscan", @"self", hits, 0,
-           [NSString stringWithFormat:@"hits=%ld,tokens=%d,scannedMB=%llu,regions=%d", hits, nz, scanned >> 20, regions], ext, YES);
+           [NSString stringWithFormat:@"hits=%ld,tokens=%d", hits, nz], ext, YES);
 }
 
 // ===========================================================================
@@ -684,7 +686,7 @@ void ORSuitePROC(void) {
             int cnt = got > 0 ? got / (int)sizeof(int) : 0;
             NSMutableArray<NSString *> *names = [NSMutableArray array];
             NSArray<NSString *> *marks = @[@"sshd", @"dropbear", @"frida", @"sileo", @"cydia", @"filza", @"newterm",
-                                           @"sandy", @"jailbreak", @"unc0ver", @"dopamine", @"palera1n", @"troll",
+                                           @"sandy", @"jailbreak", @"unc0ver", @"dopamine", @"palera1n", @"trollstore",
                                            @"opainject", @"crane", @"xxtouch", @"ngserviced", @"shadow"];
             NSMutableArray<NSString *> *susp = [NSMutableArray array];
             for (int i = 0; i < cnt; i++) {
@@ -745,7 +747,7 @@ void ORSuiteOBJC(void) {
         Class *list = objc_copyClassList(&nc);
         NSMutableArray<NSString *> *susp = [NSMutableArray array];
         NSArray<NSString *> *marks = @[@"substrate", @"cydia", @"sileo", @"crane", @"phantom", @"ghost", @"shadow",
-                                       @"tweak", @"hooker", @"ellekit", @"frida", @"troll", @"dopamine", @"palera1n",
+                                       @"tweak", @"hooker", @"ellekit", @"frida", @"trollstore", @"dopamine", @"palera1n",
                                        @"choicy", @"liberty", @"unsub", @"abypass", @"filza", @"zebra", @"saily",
                                        @"cycript", @"sandy", @"libhooker", @"hidejb"];
         if (list) {
