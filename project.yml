@@ -1,0 +1,58 @@
+name: StockOracleProbe
+options:
+  bundleIdPrefix: com.oracle
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+
+targets:
+  StockOracleProbe:
+    type: application
+    platform: iOS
+    sources:
+      - path: StockOracleProbe
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.oracle.stockprobe
+        TARGETED_DEVICE_FAMILY: "1"
+        CLANG_ENABLE_EXPLICIT_MODULES: "NO"
+        _EXPERIMENTAL_CLANG_EXPLICIT_MODULES: "NO"
+        SWIFT_ENABLE_EXPLICIT_MODULES: "NO"
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: ""
+        DEVELOPMENT_TEAM: ""
+        OTHER_CFLAGS: "$(inherited) -fno-builtin -Wno-deprecated-declarations -Wno-unguarded-availability-new -Wno-nullability-completeness -Wno-deprecated-non-prototype"
+        OTHER_LDFLAGS: "$(inherited) -framework WebKit -framework Security -framework SystemConfiguration -framework CoreFoundation -framework CoreGraphics"
+    info:
+      path: StockOracleProbe/Info.plist
+      properties:
+        CFBundleDisplayName: StockOracle
+        CFBundleShortVersionString: "1.0"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIRequiresFullScreen: true
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        LSApplicationQueriesSchemes:
+          - undecimus
+          - sileo
+          - zbra
+          - filza
+          - dopamine
+          - palera1n
+          - cydia
+          - installer
+          - apt-repo
+          - activator
+          - sileo2
+
+schemes:
+  StockOracleProbe:
+    build:
+      targets:
+        StockOracleProbe: all
+    run:
+      config: Release
