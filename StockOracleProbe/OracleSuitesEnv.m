@@ -138,13 +138,18 @@ void ORSuiteFORK(void) {
         ENEmit(@"FORK|posix_spawn", @"fork", @"posix_spawn(/bin/sh)", @"/bin/sh", rr, rr == 0 ? 0 : ee,
                rr == 0 ? [NSString stringWithFormat:@"spawned,st=%d", st] : @"fail", nil, YES);
     }
-    // system
+    // system (unavailable directly on iOS; call through dlsym like a detector would)
     {
-        errno = 0;
-        int rr = system("exit 0");
-        int ee = errno;
-        ENEmit(@"FORK|system", @"fork", @"system(exit 0)", @"exit 0", rr, rr == 0 ? 0 : ee,
-               rr == 0 ? @"ok" : [NSString stringWithFormat:@"ret=%d", rr], nil, YES);
+        int (*sysfn)(const char *) = (int (*)(const char *))dlsym(RTLD_DEFAULT, "system");
+        if (sysfn) {
+            errno = 0;
+            int rr = sysfn("exit 0");
+            int ee = errno;
+            ENEmit(@"FORK|system", @"fork", @"dlsym(system)(exit 0)", @"exit 0", rr, rr == 0 ? 0 : ee,
+                   rr == 0 ? @"ok" : [NSString stringWithFormat:@"ret=%d", rr], nil, YES);
+        } else {
+            ENEmit(@"FORK|system", @"fork", @"dlsym(system)(exit 0)", @"exit 0", -1, 0, @"nofn", nil, YES);
+        }
     }
     // popen
     {

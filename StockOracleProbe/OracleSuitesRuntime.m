@@ -6,7 +6,6 @@
 #import <objc/message.h>
 #import <CoreFoundation/CoreFoundation.h>
 #import <mach/mach.h>
-#import <mach/mach_vm.h>
 #import <mach/vm_region.h>
 #import <mach/host_info.h>
 #import <mach/task_info.h>
@@ -18,6 +17,10 @@
 #import <sys/stat.h>
 #import <sys/mount.h>
 #import <sys/xattr.h>
+#import <sys/utsname.h>
+#import <sys/socket.h>
+#import <dirent.h>
+#import <ifaddrs.h>
 #import <spawn.h>
 #import <unistd.h>
 #import <errno.h>
@@ -29,6 +32,7 @@
 
 extern int csops(pid_t pid, unsigned int ops, void *useraddr, size_t usersize);
 extern int sandbox_check(pid_t pid, const char *operation, int type, ...);
+extern int ptrace(int _request, pid_t _pid, caddr_t _addr, int _data);
 extern kern_return_t task_for_pid(mach_port_t target_tport, int pid, mach_port_t *t);
 extern int proc_pidinfo(int pid, int flavor, uint64_t arg, void *buffer, int buffersize);
 extern int proc_pidfdinfo(int pid, int fd, int flavor, void *buffer, int buffersize);
@@ -234,17 +238,17 @@ void ORSuiteVM(void) {
     if (gscr) scbase = gscr(&sclen);
     uintptr_t scLo = (uintptr_t)scbase, scHi = scLo + (uintptr_t)sclen;
 
-    mach_vm_address_t addr = 0;
+    vm_address_t addr = 0;
     int total = 0, execNS = 0, rx = 0, rw = 0, rwx = 0;
     unsigned long long execNSBytes = 0;
     NSMutableArray<NSString *> *execList = [NSMutableArray array];
     while (total < 20000) {
-        mach_vm_size_t size = 0;
+        vm_size_t size = 0;
         vm_region_basic_info_data_64_t info; memset(&info, 0, sizeof info);
         mach_msg_type_number_t ic = VM_REGION_BASIC_INFO_COUNT_64;
         mach_port_t obj = MACH_PORT_NULL;
-        kern_return_t kr = mach_vm_region(mach_task_self(), &addr, &size, VM_REGION_BASIC_INFO_64,
-                                          (vm_region_info_t)&info, &ic, &obj);
+        kern_return_t kr = vm_region_64(mach_task_self(), &addr, &size, VM_REGION_BASIC_INFO_64,
+                                        (vm_region_info_t)&info, &ic, &obj);
         if (obj != MACH_PORT_NULL) mach_port_deallocate(mach_task_self(), obj);
         if (kr != KERN_SUCCESS || size == 0) break;
         total++;
@@ -262,7 +266,7 @@ void ORSuiteVM(void) {
     }
     NSString *val = [NSString stringWithFormat:@"regions=%d,execNonSC=%d,execNonSCMB=%llu,rx=%d,rw=%d,rwx=%d",
                        total, execNS, execNSBytes >> 20, rx, rw, rwx];
-    RTEmit(@"VM|regions", @"mem", @"mach_vm_region", @"self", total, 0, val,
+    RTEmit(@"VM|regions", @"mem", @"vm_region_64", @"self", total, 0, val,
            @{@"exec": execList, @"sharedCache": scbase ? [NSString stringWithFormat:@"%llx+%zu", (unsigned long long)scLo, sclen] : @"?"}, NO);
 }
 
@@ -323,31 +327,31 @@ void ORSuiteMEMSTR(void) {
 
     const size_t CHUNK = 2 * 1024 * 1024;
     unsigned char *buf = (unsigned char *)malloc(CHUNK);
-    mach_vm_address_t addr = 0;
+    vm_address_t addr = 0;
     int regions = 0;
     unsigned long long scanned = 0;
     const unsigned long long SCAN_CAP = 700ULL * 1024 * 1024;
     while (buf && regions < 20000 && scanned < SCAN_CAP) {
-        mach_vm_size_t size = 0;
+        vm_size_t size = 0;
         vm_region_basic_info_data_64_t info; memset(&info, 0, sizeof info);
         mach_msg_type_number_t ic = VM_REGION_BASIC_INFO_COUNT_64;
         mach_port_t obj = MACH_PORT_NULL;
-        mach_vm_address_t a = addr;
-        kern_return_t kr = mach_vm_region(mach_task_self(), &a, &size, VM_REGION_BASIC_INFO_64,
-                                          (vm_region_info_t)&info, &ic, &obj);
+        vm_address_t a = addr;
+        kern_return_t kr = vm_region_64(mach_task_self(), &a, &size, VM_REGION_BASIC_INFO_64,
+                                        (vm_region_info_t)&info, &ic, &obj);
         if (obj != MACH_PORT_NULL) mach_port_deallocate(mach_task_self(), obj);
         if (kr != KERN_SUCCESS || size == 0) break;
         regions++;
         int inSC = (scHi > scLo) && ((uintptr_t)a >= scLo) && ((uintptr_t)a < scHi);
         BOOL readable = (info.protection & VM_PROT_READ) != 0;
         if (readable && !inSC && size <= 256ULL * 1024 * 1024) {
-            mach_vm_address_t cur = a;
-            mach_vm_address_t rend = a + size;
+            vm_address_t cur = a;
+            vm_address_t rend = a + size;
             while (cur < rend && scanned < SCAN_CAP) {
-                mach_vm_size_t want = (mach_vm_size_t)CHUNK;
-                if ((mach_vm_address_t)want > rend - cur) want = rend - cur;
-                mach_vm_size_t got = 0;
-                kern_return_t r2 = mach_vm_read_overwrite(mach_task_self(), cur, want, (mach_vm_address_t)buf, &got);
+                vm_size_t want = (vm_size_t)CHUNK;
+                if ((vm_address_t)want > rend - cur) want = (vm_size_t)(rend - cur);
+                vm_size_t got = 0;
+                kern_return_t r2 = vm_read_overwrite(mach_task_self(), cur, want, (vm_address_t)buf, &got);
                 if (r2 != KERN_SUCCESS || got == 0) break;
                 scanned += got;
                 for (int t = 0; t < OR_TOK_COUNT; t++) counts[t] += ORCountToken(buf, (size_t)got, kTokHex[t]);
