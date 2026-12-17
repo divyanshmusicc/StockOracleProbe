@@ -57,6 +57,17 @@ list diffs for `x.names` / `x.ids` / `x.entries`.
 
 ## Notes
 
+- **Launch both captures the same way** (tap the home-screen icon). Launching via
+  `developer dvt launch` adds `CLASSIC_OVERRIDE` to the environment (and extra
+  fds), which shows up as a false diff; mounting the developer disk image also
+  adds a `/Developer` mount. Keep the phone off DVT/mounter while measuring.
+- `golden/quarantine_ios16.7.16.txt` lists ids excluded from scoring for the
+  iPhone X 16.7.16 capture (free-cert signing baseline, Developer Mode on,
+  environment-dependent lists, probe's own container files). See
+  `golden/README.md` for provenance.
+- `DYLD|*` records are special-cased in `oracle_diff.py`: cross-device image lists
+  are not bit-identical even stock-vs-stock, so only `apiMatch=0`, duplicates, or
+  added non-system image paths count as leaks.
 - **Sign both devices the same way.** The probe must be signed with the same kind
   of certificate on the stock device and on the test device (dev cert on both is
   fine; if the test device uses a different signing path, entitlement/signature

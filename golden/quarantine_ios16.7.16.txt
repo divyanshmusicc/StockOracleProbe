@@ -1,20 +1,9 @@
-# Quarantine list for the 2026-12-17 iPhone X (iPhone10,3, iOS 16.7.16) capture.
-#
-# Why: this device is stock-BOOTED (no jailbreak processes) but its data
-# partition still carries a leftover rootless-layout jailbreak tree:
-#   /var/jb -> /private/preboot/<hash>/jb-r2VYqenM/procursus   (residue)
-#   /private/var/mobile/Library/Preferences/.com.apple.cm      (old tweak state)
-# and the probe itself was installed with a free developer certificate
-# (get-task-allow=1, team-suffixed bundle id, no App Store receipt).
-#
-# Everything below is therefore NOT a valid "clean stock" expectation.
+# Quarantine list for the CLEAN iPhone X (iPhone10,3, iOS 16.7.16, 20H392) capture
+# of 2026-12-17: stock-booted, freshly erased, zero user apps; probe installed
+# via Sideloadly with a free developer certificate.
 # Regexes are matched against the record id (python re.search).
 
-# --- leftover jailbreak residue -------------------------------------------
-\|/var/jb(/|$)
-\.com\.apple\.cm
-
-# --- free-developer-certificate signing baseline (differs from App Store) --
+# --- free-developer-certificate signing baseline (not App Store-signed) -----------
 ^SEC\|csops\.status$
 ^SEC\|csops\.entitlements_blob$
 ^SEC\|csops\.der_entitlements$
@@ -27,7 +16,13 @@
 ^SEC\|task\.ents\.plural$
 ^SEC\|task\.signingID$
 
-# --- environment-dependent lists (differ per device by installed apps / OS state)
+# --- Developer Mode is ON on this phone (needed to launch a dev-signed probe).
+#     A pristine consumer stock iPhone (no dev-signed app) reads 0 here.
+#     Phantom's forced 0 matches pristine stock, not this capture.
+^SYS\|byname\|security\.mac\.amfi\.developer_mode_status$
+^SYS\|mib\|security\.mac\.amfi\.developer_mode_status$
+
+# --- environment-dependent lists (installed apps, running processes, loaded classes)
 ^LS\|allInstalled$
 ^LS\|installed$
 ^LS\|installedPlugins$
@@ -36,6 +31,8 @@
 ^PROC\|listpids$
 ^OBJC\|classList$
 ^NET\|loScan$
+^INFO\|bundle\.identifier$
+^INFO\|proc\.globallyUniqueString\.len$
 
 # --- probe's own container listings (WKWebView caches, oracle_*.jsonl, dyld closure)
 ^DIR\|.*\|/var/mobile/Containers/Data/Application/<UUID>

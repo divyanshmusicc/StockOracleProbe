@@ -71,6 +71,37 @@ def fmt_vals(v, limit=4):
     return ", ".join(map(str, v[:limit])) + " ... (+%d)" % (len(v) - limit)
 
 
+DYLD_BENIGN = ("/System/", "/usr/lib/", "/usr/share/", "/usr/libexec/",
+               "/private/preboot/Cryptexes/", "/usr/standalone/")
+
+
+def dyld_check(rs, rt):
+    """Cross-device dyld image lists are not bit-identical even stock-vs-stock
+    (different device state loads different system frameworks), so the whole-list
+    digest must not be compared. A leak is:
+      - apiMatch=0 (task_info copy disagrees with _dyld_* APIs), or
+      - duplicate names / duplicate headers in the test list, or
+      - names present in test but not stock that are NOT under Apple system prefixes.
+    Returns (is_leak, suspicious_added, benign_added_count, note).
+    """
+    val_t = str(rt.get("val", ""))
+    m = re.search(r"apiMatch=(\d+)", val_t)
+    if m and m.group(1) != "1":
+        return True, [], 0, "apiMatch!=1"
+    x_t = rt.get("x") or {}
+    dups = list(x_t.get("dupNames") or []) + list(x_t.get("dupHeaders") or [])
+    g1 = re.search(r"dupNameGroups=(\d+)", val_t)
+    g2 = re.search(r"dupGroups=(\d+)", val_t)
+    if dups or (g1 and int(g1.group(1))) or (g2 and int(g2.group(1))):
+        return True, dups, 0, "duplicates in image list"
+    la = set(map(str, (rs.get("x") or {}).get("names") or []))
+    lb = set(map(str, (rt.get("x") or {}).get("names") or []))
+    added = sorted(lb - la)
+    susp = [n for n in added if not n.startswith(DYLD_BENIGN)]
+    benign = [n for n in added if n.startswith(DYLD_BENIGN)]
+    return (len(susp) > 0), susp, len(benign), "loaded-image delta"
+
+
 def diff(stock, test, show_all=False, out=sys.stdout, quarantine=None):
     phases = sorted({k[0] for k in stock} | {k[0] for k in test},
                     key=lambda p: {"p0": 0, "p5": 1, "p30": 2, "fg": 3, "bg": 4}.get(p, 9))
@@ -101,6 +132,18 @@ def diff(stock, test, show_all=False, out=sys.stdout, quarantine=None):
             ls = list_diffs(rs, rt)
             same = (sig(rs) == sig(rt)) and not ls
             cls = rt.get("cls") or rs.get("cls") or "?"
+            if cid.startswith("DYLD|") and rs.get("s", 1) and rt.get("s", 1):
+                is_leak, susp, nbenign, note = dyld_check(rs, rt)
+                if not is_leak:
+                    ok += 1
+                    by_class[cls]["ok"] += 1
+                    if nbenign or sig(rs) != sig(rt):
+                        advs.append((cid, "dyld", fmt_vals(sig(rs)), fmt_vals(sig(rt)) + "  [ok: +%d system images]" % nbenign))
+                    continue
+                leak += 1
+                by_class[cls]["leak"] += 1
+                leaks.append((cid, "LEAK", fmt_vals(sig(rs)), fmt_vals(sig(rt)), [("names", susp, [])] if susp else []))
+                continue
             if same:
                 ok += 1
                 by_class[cls]["ok"] += 1
